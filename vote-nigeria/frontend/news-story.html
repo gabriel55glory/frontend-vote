@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Full Story — Nigeria Today</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    body { background:#f5f6f7; color:#111 !important; }
+    .story-page { max-width:900px; margin:0 auto; padding:26px 20px 60px; }
+    .back-link { display:inline-block; color:#087f4b; text-decoration:none; font-weight:750; margin-bottom:20px; }
+    .story-paper { background:#fff; border:1px solid #e1e3e6; border-radius:12px; padding:clamp(18px,4vw,38px); }
+    .story-category { color:#222; font-size:.78rem; font-weight:850; letter-spacing:.06em; text-transform:uppercase; }
+    .story-title { color:#050505; font-size:clamp(1.8rem,4vw,2.65rem); line-height:1.15; font-weight:900; margin:10px 0 12px; }
+    .story-subtitle { color:#171717; font-size:clamp(1.05rem,2vw,1.3rem); line-height:1.45; font-weight:750; margin:0 0 14px; }
+    .story-date { color:#555; font-size:.86rem; margin-bottom:20px; }
+    .story-image { display:block; width:100%; max-height:680px; height:auto; aspect-ratio:3/4; object-fit:cover; object-position:center; border-radius:8px; background:#eceff1; margin:0 auto 25px; }
+    .story-body { color:#111 !important; font-size:1.08rem; line-height:1.85; overflow-wrap:anywhere; }
+    .story-body p { color:#111 !important; margin:0 0 1.1em; white-space:pre-wrap; }
+    .story-error { color:#111; text-align:center; padding:35px 15px; }
+    @media(max-width:600px) { .story-page { padding:18px 12px 40px; } .story-image { aspect-ratio:3/4; } }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <main class="story-page">
+    <a class="back-link" href="nigeria-today.html">← Back to Nigeria Today</a>
+    <article class="story-paper" id="storyContent"><div class="story-error">Loading full story…</div></article>
+  </main>
+  <script src="js/app.js"></script>
+  <script>
+    VN.renderNavbar('nigeria-today.html');
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const safeImageURL = value => { try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
+    async function loadStory() {
+      const id = new URLSearchParams(location.search).get('id');
+      const target = document.getElementById('storyContent');
+      if (!id || !/^\d+$/.test(id)) { target.innerHTML = '<div class="story-error">This news story could not be found.</div>'; return; }
+      try {
+        const result = await VN.api(`/api/news/${encodeURIComponent(id)}`);
+        const n = result.news;
+        if (!n) throw new Error('Not found');
+        document.title = `${n.title} — Nigeria Today`;
+        const image = safeImageURL(n.image_url);
+        const paragraphs = String(n.body || '').split(/\r?\n/).filter(p => p.trim()).map(p => `<p>${escapeHTML(p)}</p>`).join('');
+        const date = n.created_at ? new Date(n.created_at).toLocaleDateString(undefined, {day:'numeric',month:'long',year:'numeric'}) : '';
+        target.innerHTML = `
+          <div class="story-category">${escapeHTML(n.category || 'General')}</div>
+          <h1 class="story-title">${escapeHTML(n.title)}</h1>
+          ${n.subtitle ? `<p class="story-subtitle">${escapeHTML(n.subtitle)}</p>` : ''}
+          ${date ? `<div class="story-date">${date}</div>` : ''}
+          ${image ? `<img class="story-image" src="${escapeHTML(image)}" alt="${escapeHTML(n.title)}" onerror="this.style.display='none'">` : ''}
+          <div class="story-body">${paragraphs || '<p>No full story has been added.</p>'}</div>`;
+      } catch (error) {
+        target.innerHTML = '<div class="story-error">This news story could not be loaded. Please return to Nigeria Today and try again.</div>';
+      }
+    }
+    loadStory();
+  </script>
+</body>
+</html>

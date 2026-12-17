@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Nigeria Today — Vote Nigeria</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    /* Editorial news layout inspired by modern digital-news feeds. */
+    body { background:#f5f6f7; color:#111 !important; }
+    .container { max-width:1180px; }
+    .today-heading { color:#111; margin:8px 0 4px; font-size:2rem; font-weight:800; }
+    .today-intro { color:#333 !important; margin-bottom:22px; }
+    .category-bar { display:flex; gap:9px; overflow-x:auto; padding:4px 0 16px; margin-bottom:8px; }
+    .category-bar button { flex:0 0 auto; padding:9px 17px; border:1px solid #d9dce0; border-radius:22px; background:#fff; color:#111; font-weight:650; }
+    .category-bar button.active { background:#111; border-color:#111; color:#fff; }
+    .news-feed { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+    .news-card { min-width:0; background:#fff; border:1px solid #e1e3e6; border-radius:12px; overflow:hidden; color:#111; box-shadow:0 2px 8px rgba(0,0,0,.045); }
+    .news-card .news-photo-link { display:block; background:#e9ecef; }
+    .news-card .news-photo { display:block; width:100%; height:340px; object-fit:cover; object-position:center; }
+    .news-card .news-copy { padding:17px 18px 19px; }
+    .news-category { display:inline-block; color:#222; font-size:.75rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; margin-bottom:8px; }
+    .news-card h2 { color:#080808; font-size:1.35rem; line-height:1.28; font-weight:850; margin:0 0 9px; }
+    .news-card .subtitle { color:#171717; font-size:1rem; line-height:1.45; font-weight:750; margin:0 0 14px; }
+    .news-meta { color:#555; font-size:.8rem; margin-bottom:14px; }
+    .full-story-btn { display:inline-block; text-decoration:none; background:#087f4b; color:#fff !important; border-radius:7px; padding:10px 16px; font-weight:750; }
+    .full-story-btn:hover { background:#06663d; }
+    .empty-news { grid-column:1/-1; background:#fff; color:#111; border:1px solid #e1e3e6; border-radius:10px; padding:30px 18px; text-align:center; }
+    .image-unavailable { display:flex; align-items:center; justify-content:center; height:340px; background:#eceff1; color:#333; font-weight:650; text-align:center; padding:20px; }
+    @media(max-width:760px) {
+      .news-feed { grid-template-columns:1fr; gap:16px; }
+      .news-card .news-photo, .image-unavailable { height:360px; }
+      .today-heading { font-size:1.7rem; }
+      .news-card h2 { font-size:1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+  <main class="container">
+    <h1 class="today-heading">Nigeria Today</h1>
+    <p class="today-intro">The latest news from across the country.</p>
+    <div class="category-bar" id="catBar" aria-label="News categories"></div>
+    <section class="news-feed" id="newsGrid" aria-live="polite">
+      <div class="empty-news">Loading news…</div>
+    </section>
+  </main>
+  <script src="js/app.js"></script>
+  <script>
+    VN.renderNavbar('nigeria-today.html');
+    let activeCat = 'All';
+    const categories = ['All', 'Politics', 'Business', 'Security', 'Education', 'Local', 'General'];
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const safeImageURL = value => {
+      try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u.href : ''; }
+      catch { return ''; }
+    };
+    function renderCatBar() {
+      const bar = document.getElementById('catBar');
+      bar.innerHTML = categories.map(c => `<button type="button" class="${c === activeCat ? 'active' : ''}" data-cat="${c}">${c}</button>`).join('');
+      bar.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
+        activeCat = button.dataset.cat;
+        loadNews();
+      }));
+    }
+    function newsCard(n) {
+      const image = safeImageURL(n.image_url);
+      const title = escapeHTML(n.title);
+      const subtitle = escapeHTML(n.subtitle || '');
+      const category = escapeHTML(n.category || 'General');
+      const date = n.created_at ? new Date(n.created_at).toLocaleDateString(undefined, {day:'numeric',month:'short',year:'numeric'}) : '';
+      return `<article class="news-card">
+        <a class="news-photo-link" href="news-story.html?id=${encodeURIComponent(n.id)}" aria-label="Read ${title}">
+          ${image ? `<img class="news-photo" src="${escapeHTML(image)}" alt="${title}" loading="lazy" onerror="this.outerHTML='<div class=&quot;image-unavailable&quot;>Image unavailable — please update this image URL</div>'">` : `<div class="image-unavailable">News image not available</div>`}
+        </a>
+        <div class="news-copy">
+          <span class="news-category">${category}</span>
+          <h2>${title}</h2>
+          ${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}
+          ${date ? `<div class="news-meta">${date}</div>` : ''}
+          <a class="full-story-btn" href="news-story.html?id=${encodeURIComponent(n.id)}">Full story</a>
+        </div>
+      </article>`;
+    }
+    async function loadNews() {
+      const grid = document.getElementById('newsGrid');
+      grid.innerHTML = '<div class="empty-news">Loading news…</div>';
+      try {
+        const { news = [], error } = await VN.api(`/api/news?category=${encodeURIComponent(activeCat)}`);
+        if (error) throw new Error(error);
+        renderCatBar();
+        grid.innerHTML = news.length ? news.map(newsCard).join('') : '<div class="empty-news">No stories for today</div>';
+      } catch (error) {
+        grid.innerHTML = '<div class="empty-news">Unable to load news right now. Please refresh the page.</div>';
+      }
+    }
+    renderCatBar();
+    loadNews();
+  </script>
+</body>
+</html>
